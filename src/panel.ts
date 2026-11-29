@@ -245,7 +245,7 @@ export function renderPanelHtml(ui: PanelUiState): string {
       <p class="dp-hint">${
         state.configured
           ? 'Agents pick up the new server after their sessions restart.'
-          : `Signs in via browser and connects ${escapeHtml(formatAgentNames(state.agents))}.`
+          : 'Signs in via your browser. Agents launched from Orca get the Doop MCP server automatically.'
       }</p>
     </div>`
 
@@ -266,7 +266,7 @@ export function renderPanelHtml(ui: PanelUiState): string {
   <div class="opt">
     <div class="opt-text">
       <span>Inject canvas into agent prompts</span>
-      <span class="t-meta">Agents get the canvas id with every prompt.</span>
+      <span class="t-meta">Agents get the canvas id in their first prompt.</span>
     </div>
     <button class="switch" type="button" role="switch" data-action="toggle-opt" data-opt="injectPromptContext" aria-checked="${state.injectPromptContext ? 'true' : 'false'}" aria-label="Inject canvas into agent prompts"${dis}></button>
   </div>
@@ -413,7 +413,7 @@ export function renderPanelHtml(ui: PanelUiState): string {
       <span class="t-title">Agents</span>
       <span class="t-meta">${connectedCount}/${totalAgents}</span>
     </div>
-    <button class="btn ${allAgentsConnected ? 'btn-quiet' : 'btn-primary'}" type="button" data-action="sync-agents" title="Connect Doop MCP to all installed coding agents"${dis}>${icon('plug')}Connect agents</button>
+    <button class="btn ${allAgentsConnected ? 'btn-quiet' : 'btn-primary'}" type="button" data-action="sync-agents" title="Also add Doop MCP to these agents' own config files, for sessions started outside Orca"${dis}>${icon('plug')}Connect agents</button>
   </div>
   <div class="dp-card agents">
     ${state.agents
@@ -496,7 +496,7 @@ function mountPanel(): void {
       ui.showManualKey = false
       ui.feedback = {
         tone: 'ok',
-        text: 'Connected & synced agents. Restart open sessions to apply.'
+        text: 'Connected. Restart open agent sessions to pick up Doop.'
       }
     } catch (err) {
       ui.feedback = {
@@ -522,7 +522,7 @@ function mountPanel(): void {
       ui.showSettings = false
       ui.showManualKey = false
       return next
-    }, 'Connected & synced agents.')
+    }, 'Connected.')
   }
 
   const doCreateCanvas = () => {

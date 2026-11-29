@@ -18,7 +18,7 @@ Traditional vector design tools lock UI inside proprietary binary trees that cod
 - **1-Click Sign-In & Agent Sync** — signs in via Doop's PKCE browser flow (`/cli/connect` → `/cli/exchange`) inside Orca's right split (no copy-pasting keys) and configures all installed coding agents in one click.
 - **One Canvas per Project (Zero Repo Pollution)** — project → canvas bindings live in Orca plugin storage (`orca.storage`) and `~/.orca-doop/state.json`, keeping your Git repositories clean.
 - **Live Canvas in Right Split** — opens `<serverUrl>/c/<canvasId>` directly in Orca's built-in browser docked to the right split, reusing the existing Doop pane per workspace.
-- **Automatic Agent Context (MCP + Orca Hooks)** — bundles `~/.orca-doop/mcp-proxy.mjs` (exposing `get_project_canvas` + all Doop MCP tools with auto-injected `canvas_id`) and hooks `agent.launch.before` (`DOOP_CANVAS_ID`, `DOOP_CANVAS_URL`, `DOOP_CANVAS_NAME`, `DOOP_SERVER_URL`) and `agent.prompt.before`.
+- **Automatic Agent Context (MCP + Orca Hooks)** — offers a `doop` MCP server to every agent Orca launches (exposing `get_project_canvas` + all Doop MCP tools with auto-injected `canvas_id`), sets `DOOP_CANVAS_ID`, `DOOP_CANVAS_URL`, `DOOP_CANVAS_NAME` and `DOOP_SERVER_URL` at launch (`agent.launch.before`), and adds the canvas to the agent's first prompt (`agent.prompt.before`).
 
 ## Install in Orca
 
@@ -32,7 +32,7 @@ orca plugin install evgarct/orca-doop-canvas
 
 1. Open the **Doop Design** icon in Orca's right sidebar.
 2. Choose **Cloud** (`https://doop.design`) or **Self-hosted** (enter your server URL) and click **Connect Doop**.
-3. Approve access in the Doop tab on the right — your API key is saved securely in Orca's OS keyring (`orca.secrets`) and all detected coding agents are synced automatically.
+3. Approve access in the Doop tab on the right. Your agent key is saved in Orca's encrypted secret store (`orca.secrets`), and agents launched from Orca get the `doop` MCP server right away. Press **Connect agents** if you also start agents outside Orca.
 4. Focus any project in Orca, create or link a Doop canvas, and click **Open Canvas** to design side-by-side with your agents.
 
 ## Capabilities & Privacy
@@ -44,6 +44,37 @@ This plugin runs with the `trusted-worker` execution profile because it manages 
 - `secrets:own` — store your Doop Agent Key in Orca's encrypted keyring.
 - `settings:own` — store server URL and auto-open / prompt-injection preferences.
 - `notifications:show` — confirm connection and agent sync results.
+
+## What the plugin does on your machine
+
+Everything outside Orca's own plugin storage is listed here, with the file that does it.
+
+**Files it writes, all under `~/.orca-doop/`** (or `$ORCA_DOOP_HOME`):
+
+| File | What and why | Code |
+| --- | --- | --- |
+| `mcp-proxy.mjs` | A byte-for-byte copy of [`src/mcp-proxy.mjs`](./src/mcp-proxy.mjs) from this plugin. Agents need a path that stays the same across plugin updates, so the worker copies the shipped file there. It never generates or edits the code. | `src/local-bridge.ts` |
+| `state.json` | Project → canvas links and project folder paths, so the proxy can tell which canvas belongs to the folder an agent runs in. No secrets. | `src/local-bridge.ts` |
+| `credentials.json` | Your Doop server URL and agent key. The proxy runs as the agent's child process and cannot read Orca's secret store, so the key is copied here with owner-only permissions (`0600`; on Windows it is protected by your user profile). **Sign out** in the panel deletes it. | `src/local-bridge.ts` |
+| `server.pid`, `server.log`, `server/.env` | Only if you run a self-hosted Doop installed in `~/.orca-doop/server` and press **Start**. | `src/local-server.ts` |
+
+**The MCP server Orca offers to agents.** `contributes.mcpServers` runs `node`, which imports `~/.orca-doop/mcp-proxy.mjs`. The proxy talks only to the Doop server you configured, reads only `state.json` and `credentials.json`, and writes nothing. Needs Node.js 18+ on `PATH`.
+
+**Other apps' config files: only when you ask.** Signing in changes no agent config. Agents launched from Orca already get the `doop` server above. The **Connect agents** button (and the per-agent plug buttons) adds the same server for sessions you start outside Orca. It adds or replaces one entry, `mcpServers.doop` (Codex: the `[mcp_servers.doop]` table), and keeps everything else in the file:
+
+- Codex: `~/.codex/config.toml`
+- Claude Code: `~/.claude.json`
+- Antigravity: `~/.gemini/config/mcp_config.json` and/or `~/.gemini/antigravity/mcp_config.json`
+- Cursor: `~/.cursor/mcp.json`, Windsurf: `~/.codeium/windsurf/mcp_config.json`, Gemini CLI: `~/.gemini/settings.json` (only when installed)
+
+Writes go through a temp file and a rename, a file that does not parse is reported and left alone, and the plug button next to a connected agent removes the entry again.
+
+**Processes it starts.**
+
+- The `orca` CLI (`orca tab list/create/switch`, `orca goto`), to open the canvas in Orca's right-split browser. `src/browser.ts`
+- Only after you press **Start**: the self-hosted Doop server from `~/.orca-doop/server`, with Orca's bundled Node. **Stop** signals that process only while it still answers on port 4400. `src/local-server.ts`
+
+**Network.** Requests go only to the Doop server you chose (`https://doop.design` or your self-hosted URL). Browser sign-in uses Doop's PKCE flow with a one-time listener on `127.0.0.1` (random port) that closes as soon as the callback arrives or the sign-in times out. `src/cli-auth.ts`
 
 ## License
 

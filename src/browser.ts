@@ -70,6 +70,15 @@ function extractTabs(payload: Record<string, unknown>): BrowserTabInfo[] {
   return raw as BrowserTabInfo[]
 }
 
+/** `startsWith` would also match `http://localhost:44001` for `http://localhost:4400`. */
+export function sameOrigin(url: string, origin: string): boolean {
+  try {
+    return new URL(url).origin === origin
+  } catch {
+    return false
+  }
+}
+
 export function formatWorktreeSelector(workspaceId?: string | null): string | null {
   const raw = workspaceId?.trim()
   if (!raw) return null
@@ -99,7 +108,7 @@ export async function openCanvasInRightSplit(options: {
   try {
     const listRes = await runOrcaCli(['tab', 'list', ...worktreeArgs])
     const tabs = extractTabs(listRes)
-    const existing = tabs.find((tab) => typeof tab.url === 'string' && tab.url.startsWith(origin))
+    const existing = tabs.find((tab) => typeof tab.url === 'string' && sameOrigin(tab.url, origin))
     const pageId = existing?.browserPageId || existing?.pageId || existing?.id
     if (existing && pageId) {
       if (existing.url !== url) {
