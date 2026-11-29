@@ -1,0 +1,149 @@
+{
+  "manifestVersion": 2,
+  "id": "doop-canvas",
+  "name": "Doop Design",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "AI-native HTML/CSS design canvas for every Orca project (Doop Cloud or Self-hosted). Open live in right split and auto-connect Codex, Claude Code & Antigravity.",
+  "author": {
+    "name": "Evgenii",
+    "url": "https://github.com/evgarct"
+  },
+  "repository": "https://github.com/evgarct/orca-doop-canvas",
+  "homepage": "https://github.com/evgarct/orca-doop-canvas",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Doop Design for Orca showing the right-sidebar panel alongside a live multiplayer Doop canvas with mobile app screens and active AI agent cursors"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-dark.png",
+      "alt": "Orca workspace in dark mode with Claude Code designing live on a project's Doop canvas in the right split",
+      "caption": "Design live with Claude Code in Orca dark mode",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/screenshot-light.png",
+      "alt": "Orca workspace in light mode with Codex editing frames on the linked Doop canvas beside code",
+      "caption": "Collaborate with Codex in Orca light mode",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshot-workflow.png",
+      "alt": "Three-step overview of Doop in Orca: one-click connect, real HTML/CSS frames with design tokens, and multiplayer MCP sync for agents",
+      "caption": "The most AI-friendly design tool — real HTML/CSS frames, tokens & native MCP"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.276"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "doop-canvas",
+        "title": "Doop Design",
+        "icon": {
+          "path": "M11.5 3.5 A8.5 8.5 0 0 1 11.5 20.5 Z M3.8 18.1 A2.4 2.4 0 1 0 8.6 18.1 A2.4 2.4 0 1 0 3.8 18.1 Z",
+          "viewBox": "0 0 24 24",
+          "mode": "stroke"
+        },
+        "entry": "src/panel.html",
+        "ui": "html"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "doop-status",
+        "icon": "layers",
+        "text": "Doop",
+        "tooltip": "Open this project's Doop design canvas",
+        "command": "doop.openProjectCanvas"
+      }
+    ],
+    "commands": [
+      {
+        "id": "doop.openProjectCanvas",
+        "title": "Doop: Open Project Canvas in Right Split",
+        "when": "workspace"
+      },
+      {
+        "id": "doop.createProjectCanvas",
+        "title": "Doop: Create Canvas for Current Project",
+        "when": "workspace"
+      },
+      {
+        "id": "doop.syncAgents",
+        "title": "Doop: Connect Codex, Claude Code & Antigravity",
+        "when": "global"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.launch.before"
+      },
+      {
+        "event": "agent.prompt.before"
+      }
+    ],
+    "settings": [
+      {
+        "key": "serverUrl",
+        "title": "Doop Server URL",
+        "description": "URL of your self-hosted Doop instance (default http://localhost:4400) or https://doop.design.",
+        "type": "string",
+        "default": "http://localhost:4400",
+        "placeholder": "http://localhost:4400 or https://doop.your-domain.com"
+      },
+      {
+        "key": "autoOpenRightSplit",
+        "title": "Auto-open Canvas in Right Split",
+        "description": "Automatically open the linked Doop canvas in Orca's right-split browser when switching projects.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "injectPromptContext",
+        "title": "Inject Canvas Context into Agent Prompts",
+        "description": "Automatically pass the project's Doop canvas ID and URL to launched agents.",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "doop",
+        "command": "node",
+        "args": [
+          "-e",
+          "Promise.all([import('node:os'),import('node:path'),import('node:url')]).then(([{homedir},{join},{pathToFileURL}])=>import(pathToFileURL(join(homedir(),'.orca-doop','mcp-proxy.mjs')).href))"
+        ]
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "notifications:show"
+    }
+  ]
+}
