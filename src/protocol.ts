@@ -77,7 +77,7 @@ export interface DoopPanelState {
 declare module 'orca' {
   interface PluginRequests {
     'doop.getState': {
-      input?: { refreshRemote?: boolean }
+      input: { refreshRemote?: boolean }
       output: DoopPanelState
     }
     'doop.configure': {
@@ -85,7 +85,7 @@ declare module 'orca' {
       output: DoopPanelState
     }
     'doop.quickConnect': {
-      input?: { serverUrl?: string }
+      input: { serverUrl?: string }
       output: DoopPanelState
     }
     'doop.disconnect': {
@@ -107,11 +107,11 @@ declare module 'orca' {
       output: DoopPanelState
     }
     'doop.openRightSplit': {
-      input?: { canvasId?: string }
+      input: { canvasId?: string }
       output: { ok: boolean; url: string | null; message: string }
     }
     'doop.syncAgents': {
-      input?: { agentIds?: AgentId[] }
+      input: { agentIds?: AgentId[] }
       output: DoopPanelState
     }
     'doop.disconnectAgent': {
@@ -119,7 +119,7 @@ declare module 'orca' {
       output: DoopPanelState
     }
     'doop.startLocalServer': {
-      input?: { openInSplit?: boolean }
+      input: { openInSplit?: boolean }
       output: DoopPanelState
     }
     'doop.stopLocalServer': {

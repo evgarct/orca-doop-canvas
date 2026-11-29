@@ -1,12 +1,13 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { JsonValue } from 'orca/worker'
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { extractCanvasId, normalizeServerUrl } from './doop-client'
-import { formatWorktreeSelector } from './browser'
-import { withoutTomlTable } from './agents'
-import { ensureMcpProxyInstalled, writeSharedState } from './local-bridge'
+import { formatWorktreeSelector, sameOrigin } from './browser'
+import { disconnectAgent, syncAgents, withoutTomlTable } from './agents'
+import { bundledProxyPath, ensureMcpProxyInstalled, writeSharedState } from './local-bridge'
 import * as main from './worker'
 
 let tempRoot: string | null = null
@@ -155,6 +156,18 @@ test('links a canvas per project and injects env + prompt context via agent hook
     assert.ok(promptDecision.event.prompt.includes('http://localhost:4300/c/cnv_anqui_99'))
   }
 
+  // Follow-up prompts in the same session are left as typed
+  const followUp = await worker.hooks.fire('agent.prompt.before', {
+    agent: 'claude',
+    terminalId: 'term-1',
+    prompt: 'Now tweak the header',
+    inputKind: 'driving'
+  })
+  assert.equal(followUp.kind, 'continue')
+  if (followUp.kind === 'continue') {
+    assert.equal(followUp.event.prompt, 'Now tweak the header')
+  }
+
   // Verify bridge files were written inside ORCA_DOOP_HOME (not in any project repo)
   const sharedStateRaw = readFileSync(join(process.env.ORCA_DOOP_HOME!, 'state.json'), 'utf8')
   const sharedState = JSON.parse(sharedStateRaw)
@@ -162,7 +175,7 @@ test('links a canvas per project and injects env + prompt context via agent hook
 
   // Switching serverUrl isolates bindings per server (switching to cloud does not leak localhost binding)
   const cloudHost = mockHost({
-    storage: host.data().storage,
+    storage: host.data().storage as Record<string, JsonValue>,
     settings: { serverUrl: 'https://doop.design' },
     results: {
       'workspace.readContext': {
@@ -241,7 +254,53 @@ test('syncs Codex, Claude Code, and Antigravity configs cleanly', async () => {
   await worker.deactivate()
 })
 
-test('generated mcp-proxy.mjs resolves project canvas from cwd over stdio JSON-RPC', async () => {
+test('agent sync keeps the rest of an existing config and skips no-op rewrites', async () => {
+  const root = setupIsolatedEnv()
+  const home = join(root, 'home')
+  mkdirSync(join(home, '.claude'), { recursive: true })
+  const claudeFile = join(home, '.claude.json')
+  writeFileSync(
+    claudeFile,
+    JSON.stringify({ theme: 'dark', mcpServers: { other: { command: 'npx', args: ['other-mcp'] } } })
+  )
+
+  const proxyPath = join(root, 'bridge', 'mcp-proxy.mjs')
+  const first = await syncAgents(proxyPath, ['claude-code'])
+  assert.deepEqual(first.errors, [])
+  const synced = JSON.parse(readFileSync(claudeFile, 'utf8'))
+  assert.equal(synced.theme, 'dark')
+  assert.deepEqual(synced.mcpServers.other, { command: 'npx', args: ['other-mcp'] })
+  assert.deepEqual(synced.mcpServers.doop.args, [proxyPath])
+
+  const before = statSync(claudeFile).mtimeMs
+  await syncAgents(proxyPath, ['claude-code'])
+  assert.equal(statSync(claudeFile).mtimeMs, before)
+
+  await disconnectAgent('claude-code')
+  const removed = JSON.parse(readFileSync(claudeFile, 'utf8'))
+  assert.equal(removed.mcpServers.doop, undefined)
+  assert.deepEqual(removed.mcpServers.other, { command: 'npx', args: ['other-mcp'] })
+
+  // A config that does not parse is reported, never overwritten
+  writeFileSync(claudeFile, '{ broken')
+  const broken = await syncAgents(proxyPath, ['claude-code'])
+  assert.equal(broken.connected.length, 0)
+  assert.equal(readFileSync(claudeFile, 'utf8'), '{ broken')
+})
+
+test('matches existing Doop tabs by exact origin', () => {
+  assert.ok(sameOrigin('http://localhost:4400/c/abc', 'http://localhost:4400'))
+  assert.ok(!sameOrigin('http://localhost:44001/c/abc', 'http://localhost:4400'))
+  assert.ok(!sameOrigin('not a url', 'http://localhost:4400'))
+})
+
+test('installs the bundled mcp-proxy.mjs byte-for-byte', async () => {
+  setupIsolatedEnv()
+  const installed = await ensureMcpProxyInstalled()
+  assert.equal(readFileSync(installed, 'utf8'), readFileSync(bundledProxyPath(), 'utf8'))
+})
+
+test('bundled mcp-proxy.mjs resolves project canvas from cwd over stdio JSON-RPC', async () => {
   const root = setupIsolatedEnv()
   const projectDir = join(root, 'projects', 'anqui')
   mkdirSync(projectDir, { recursive: true })

@@ -221,7 +221,9 @@ async function startLocalServerImpl(): Promise<LocalServerState> {
 
 export async function stopLocalServer(): Promise<LocalServerState> {
   const pid = await readStoredPid()
-  if (pid && isPidAlive(pid)) {
+  // A stale pid file (e.g. after a reboot) can name an unrelated process that reused
+  // the pid. Only signal it while our server actually answers on its port.
+  if (pid && isPidAlive(pid) && (await isServerHealthy(LOCAL_SERVER_URL))) {
     try {
       process.kill(pid, 'SIGTERM')
     } catch {

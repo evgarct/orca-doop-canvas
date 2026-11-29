@@ -37,6 +37,8 @@ import type {
   ProjectInfo
 } from './protocol'
 
+/** Matches the panel's timeoutMs for `doop.quickConnect` (Orca's maximum is 120 s). */
+const QUICK_CONNECT_BUDGET_MS = 120_000
 const BINDINGS_KEY = 'bindings'
 const API_KEY_SECRET = 'doopApiKey'
 const STATUS_BAR_ID = 'doop-status'
@@ -476,14 +478,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     await refreshWorkspaceGraph()
     await refreshRemoteData(signal)
     await syncBridgeFiles()
-    if (process.env.ORCA_DOOP_SKIP_BRIDGE_FS !== '1') {
-      await syncAgents(mcpProxyPath()).catch(() => undefined)
-    }
     await updateStatusBar()
     return broadcastState()
   })
 
   orca.panels.handle('doop.quickConnect', async (input, { signal }) => {
+    const startedAt = Date.now()
     await loadSettingsAndSecrets()
     await refreshWorkspaceGraph()
 
@@ -496,21 +496,31 @@ export default function activate(orca: OrcaWorkerApi): void {
     await orca.settings.set('serverUrl', serverUrl)
     cache.serverUrl = serverUrl
 
+    // The panel gives up after QUICK_CONNECT_BUDGET_MS; keep the login inside what is left.
+    const loginTimeoutMs = Math.max(30_000, QUICK_CONNECT_BUDGET_MS - (Date.now() - startedAt) - 5_000)
     const login = await startBrowserLogin({
       serverUrl,
       machineName: 'Orca',
-      timeoutMs: 110_000,
+      timeoutMs: loginTimeoutMs,
       signal
     })
 
-    await openCanvasInRightSplit({
-      url: login.connectUrl,
-      serverUrl,
-      workspaceId: cache.project?.workspaceId,
-      focus: true
-    })
-
-    const { key, user } = await login.waitForKey
+    let key: string
+    let user: DoopUser | null
+    try {
+      await openCanvasInRightSplit({
+        url: login.connectUrl,
+        serverUrl,
+        workspaceId: cache.project?.workspaceId,
+        focus: true
+      })
+      ;({ key, user } = await login.waitForKey)
+    } catch (err) {
+      // Close the loopback listener and settle the pending promise right away.
+      login.cancel()
+      login.waitForKey.catch(() => undefined)
+      throw err
+    }
     await orca.secrets.set(API_KEY_SECRET, key)
     cache.apiKey = key
     cache.user = user
@@ -519,20 +529,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     await refreshWorkspaceGraph()
     await refreshRemoteData(signal)
     await syncBridgeFiles()
-    const proxyPath =
-      process.env.ORCA_DOOP_SKIP_BRIDGE_FS === '1'
-        ? mcpProxyPath()
-        : await ensureMcpProxyInstalled()
-    const { connected } = await syncAgents(proxyPath)
     await updateStatusBar()
 
     void orca.host
-      .call('notifications.show', {
-        title: 'Doop connected',
-        body: connected.length
-          ? `Connected Doop and synced agents: ${connected.join(', ')}.`
-          : 'Connected to Doop.'
-      })
+      .call('notifications.show', { title: 'Doop connected', body: `Signed in to ${serverUrl}.` })
       .catch(() => undefined)
 
     return broadcastState()
@@ -753,7 +753,9 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
 
   orca.hooks.on('agent.prompt.before', (event, next) => {
-    if (!cache.injectPromptContext) return next(event)
+    // Only the launch prompt: later prompts in the same session already have the
+    // context (and the MCP server's instructions carry it too).
+    if (!cache.injectPromptContext || event.inputKind !== 'launch') return next(event)
     const workspaceId = cache.terminalToWorkspace.get(event.terminalId) ?? null
     const binding = resolveBindingForWorkspace(workspaceId)
     if (!binding) return next(event)
