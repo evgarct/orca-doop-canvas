@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -43,16 +44,37 @@ export function isProxyInstalled(): boolean {
   return existsSync(mcpProxyPath())
 }
 
+const RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY'])
+
+/**
+ * On Windows, replacing a file fails with EPERM/EACCES/EBUSY while another
+ * process (an agent's proxy, an antivirus scan, a concurrent read) has it open.
+ * Those locks last milliseconds, so retry briefly before giving up.
+ */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(from, to)
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code ?? ''
+      if (attempt >= 9 || !RENAME_RETRY_CODES.has(code)) throw err
+      await new Promise((r) => setTimeout(r, 25 * (attempt + 1)))
+    }
+  }
+}
+
 /**
  * Writes through a temp file and a rename, so a crash mid-write never leaves a
  * half-written file behind (this matters most for other apps' config files).
  */
 export async function writeFileAtomic(file: string, contents: string, mode?: number): Promise<void> {
   await mkdir(dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+  // pid + time alone collide when two writes start in the same millisecond.
+  const tmp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
   try {
     await writeFile(tmp, contents, mode === undefined ? 'utf8' : { encoding: 'utf8', mode })
-    await rename(tmp, file)
+    await renameWithRetry(tmp, file)
   } catch (err) {
     await rm(tmp, { force: true }).catch(() => undefined)
     throw err
