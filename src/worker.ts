@@ -275,7 +275,17 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   }
 
-  async function syncBridgeFiles(): Promise<void> {
+  // Events, settings changes and panel requests can all sync at once; run them
+  // one after another so two writers never race on the same bridge file.
+  let bridgeSyncQueue: Promise<void> = Promise.resolve()
+
+  function syncBridgeFiles(): Promise<void> {
+    const run = bridgeSyncQueue.then(syncBridgeFilesNow)
+    bridgeSyncQueue = run.catch(() => undefined)
+    return run
+  }
+
+  async function syncBridgeFilesNow(): Promise<void> {
     if (process.env.ORCA_DOOP_SKIP_BRIDGE_FS === '1') return
     try {
       await ensureMcpProxyInstalled()

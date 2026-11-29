@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { JsonValue } from 'orca/worker'
@@ -298,6 +299,20 @@ test('installs the bundled mcp-proxy.mjs byte-for-byte', async () => {
   setupIsolatedEnv()
   const installed = await ensureMcpProxyInstalled()
   assert.equal(readFileSync(installed, 'utf8'), readFileSync(bundledProxyPath(), 'utf8'))
+})
+
+test('concurrent bridge writes all land (Windows rename locks are retried)', async () => {
+  setupIsolatedEnv()
+  const writes = Array.from({ length: 25 }, (_, i) =>
+    writeSharedState({ version: 1, serverUrl: `http://localhost:${4400 + i}`, activeProjectId: null, bindings: {}, updatedAt: i })
+  )
+  // Readers hold the file open while writers replace it, like an agent's proxy does
+  const reads = Array.from({ length: 25 }, () =>
+    readFile(join(process.env.ORCA_DOOP_HOME!, 'state.json'), 'utf8').catch(() => '')
+  )
+  await Promise.all([...writes, ...reads])
+  const final = JSON.parse(readFileSync(join(process.env.ORCA_DOOP_HOME!, 'state.json'), 'utf8'))
+  assert.equal(final.version, 1)
 })
 
 test('bundled mcp-proxy.mjs resolves project canvas from cwd over stdio JSON-RPC', async () => {
