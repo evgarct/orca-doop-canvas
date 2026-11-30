@@ -114,3 +114,16 @@ test('renders first-run Setup and Settings views for Cloud and Self-hosted', () 
   assert.ok(settingsHtml.includes('Auto-open in right split'))
   assert.ok(settingsHtml.includes('Sign out'))
 })
+
+test('long errors keep their full text in a tooltip; title rows stay on one line', () => {
+  const ui = createInitialUiState()
+  applyWorkerState(ui, { ...linkedState, binding: null, canvasUrl: null, frames: [] })
+  const text = "Local Doop can't open its database: data/pg is damaged. See ~/.orca-doop/server.log."
+  ui.feedback = { tone: 'err', text }
+  const html = renderPanelHtml(ui)
+  assert.ok(html.includes(`class="note err" title="Local Doop can&#39;t open its database`))
+  // the project name row hides its trailing meta instead of wrapping
+  assert.ok(html.includes('class="dp-row-l fit"'))
+  // the footer does not repeat the host the header already shows
+  assert.ok(!/Local server<\/span>\s*<span class="t-meta t-mono/.test(html))
+})

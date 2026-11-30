@@ -40,6 +40,15 @@ export function bundledProxyPath(): string {
   return fileURLToPath(new URL('./mcp-proxy.mjs', import.meta.url))
 }
 
+/** Stop hook loaded into the self-hosted server (see `server-preload.mjs`). */
+export function serverPreloadPath(): string {
+  return join(bridgeDir(), 'server-preload.mjs')
+}
+
+export function bundledServerPreloadPath(): string {
+  return fileURLToPath(new URL('./server-preload.mjs', import.meta.url))
+}
+
 export function isProxyInstalled(): boolean {
   return existsSync(mcpProxyPath())
 }
@@ -85,15 +94,23 @@ export async function writeFileAtomic(file: string, contents: string, mode?: num
   }
 }
 
-export async function ensureMcpProxyInstalled(): Promise<string> {
-  const target = mcpProxyPath()
-  const desired = await readFile(bundledProxyPath(), 'utf8')
+/** Copies a file shipped in this plugin to its stable path, skipping no-op rewrites. */
+async function ensureBundledCopy(source: string, target: string): Promise<string> {
+  const desired = await readFile(source, 'utf8')
   if (existsSync(target)) {
     const existing = await readFile(target, 'utf8').catch(() => '')
     if (existing === desired) return target
   }
   await writeFileAtomic(target, desired)
   return target
+}
+
+export function ensureMcpProxyInstalled(): Promise<string> {
+  return ensureBundledCopy(bundledProxyPath(), mcpProxyPath())
+}
+
+export function ensureServerPreloadInstalled(): Promise<string> {
+  return ensureBundledCopy(bundledServerPreloadPath(), serverPreloadPath())
 }
 
 export async function writeSharedState(state: SharedBridgeState): Promise<void> {

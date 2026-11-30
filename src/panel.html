@@ -31,9 +31,13 @@ button,input,select{font:inherit;color:inherit}
 .nowrap{white-space:nowrap;flex:none}
 
 /* surfaces: borderless, contrast only */
-.dp-card{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:var(--orca-radius);background:var(--orca-muted)}
+.dp-card{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:var(--orca-radius);background:var(--orca-muted);container-type:inline-size}
+/* side hints next to a button drop out in a narrow panel instead of wrapping */
+@container (max-width:236px){.hide-narrow{display:none}}
 .dp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px}
 .dp-row-l{display:flex;align-items:center;gap:8px;min-width:0}
+/* one line, never two: a trailing meta that does not fit wraps onto a hidden second line */
+.dp-row-l.fit{flex-wrap:wrap;height:16px;overflow:hidden;row-gap:0}
 .dp-sub{display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 12px;min-height:28px;gap:8px}
 
 /* fixed-height body: 30 (field slot) + 10 + 28 (action slot) = zero jump between modes */
@@ -106,7 +110,8 @@ html.dark .pill{color:var(--orca-warning,#fbbf24);background:color-mix(in srgb,v
 .frame-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:16px}
 
 /* notice */
-.note{display:flex;align-items:center;gap:8px;padding:0 2px;font-size:11px;line-height:14px;color:var(--orca-muted-foreground)}
+/* at most two lines; the full text is in the title tooltip */
+.note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;padding:0 2px;font-size:11px;line-height:14px;color:var(--orca-muted-foreground)}
 .note.ok{color:var(--orca-success,#16a34a)}
 html.dark .note.ok{color:var(--orca-success,#4ade80)}
 .note.err{color:var(--orca-destructive)}
@@ -114,7 +119,8 @@ html.dark .note.ok{color:var(--orca-success,#4ade80)}
 
 /* switches */
 .opt{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.opt-text{display:flex;flex-direction:column;gap:2px}
+.opt-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.opt-text>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .switch{position:relative;width:28px;height:16px;flex:none;margin-top:1px;border:0;border-radius:999px;background:color-mix(in srgb,var(--orca-foreground) 16%,transparent);cursor:pointer;transition:background-color .15s}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--orca-background);box-shadow:0 1px 2px color-mix(in srgb,#000 25%,transparent);transition:transform .15s}
 .switch[aria-checked="true"]{background:var(--orca-primary)}
