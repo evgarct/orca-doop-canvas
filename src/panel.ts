@@ -183,16 +183,15 @@ export function renderPanelHtml(ui: PanelUiState): string {
 </header>`
 
   const noticeHtml = ui.feedback
-    ? `<p class="note${ui.feedback.tone !== 'neutral' ? ` ${ui.feedback.tone}` : ''}">${escapeHtml(ui.feedback.text)}</p>`
+    ? `<p class="note${ui.feedback.tone !== 'neutral' ? ` ${ui.feedback.tone}` : ''}" title="${escapeHtml(ui.feedback.text)}">${escapeHtml(ui.feedback.text)}</p>`
     : ''
 
   const localFooterHtml = showLocalBar
     ? `
 <footer class="dp-sub">
-  <div class="dp-row-l">
+  <div class="dp-row-l" title="${escapeHtml(state.localServer.url)}">
     <span class="dot ${state.localServer.running ? 'on' : ''}"></span>
     <span class="nowrap">Local server</span>
-    <span class="t-meta t-mono trunc">${escapeHtml(shortHost(state.localServer.url))}</span>
   </div>
   <div class="dp-actions-l">
     ${
@@ -242,15 +241,13 @@ export function renderPanelHtml(ui: PanelUiState): string {
         <button class="btn btn-primary" type="button" data-action="quick-connect"${dis}>${primaryIcon}${escapeHtml(primaryLabel)}</button>
         <button class="btn btn-quiet" type="button" data-action="show-key"${dis}>${icon('key')}Use key</button>
       </div>
-      <p class="dp-hint">${
-        state.configured
-          ? 'Agents pick up the new server after their sessions restart.'
-          : 'Signs in via your browser. Agents launched from Orca get the Doop MCP server automatically.'
+      <p class="dp-hint trunc">${
+        state.configured ? 'Restart agent sessions to apply.' : 'Signs in through your browser.'
       }</p>
     </div>`
 
     const leadHtml = !state.configured
-      ? `<p class="note note-lead">One Doop canvas per project, shared with your coding agents.</p>`
+      ? `<p class="note note-lead">A design canvas for every project.</p>`
       : ''
 
     const prefsHtml = state.configured
@@ -259,23 +256,21 @@ export function renderPanelHtml(ui: PanelUiState): string {
   <div class="opt">
     <div class="opt-text">
       <span>Auto-open in right split</span>
-      <span class="t-meta">Show the project canvas when a workspace opens.</span>
+      <span class="t-meta">Opens with each workspace.</span>
     </div>
     <button class="switch" type="button" role="switch" data-action="toggle-opt" data-opt="autoOpenRightSplit" aria-checked="${state.autoOpenRightSplit ? 'true' : 'false'}" aria-label="Auto-open in right split"${dis}></button>
   </div>
   <div class="opt">
     <div class="opt-text">
       <span>Inject canvas into agent prompts</span>
-      <span class="t-meta">Agents get the canvas id in their first prompt.</span>
+      <span class="t-meta">Adds the canvas id to prompts.</span>
     </div>
     <button class="switch" type="button" role="switch" data-action="toggle-opt" data-opt="injectPromptContext" aria-checked="${state.injectPromptContext ? 'true' : 'false'}" aria-label="Inject canvas into agent prompts"${dis}></button>
   </div>
 </section>
 <div class="dp-sub">
   <span class="t-meta trunc">${
-    state.user?.name
-      ? `Signed in as ${escapeHtml(state.user.name)} · ${escapeHtml(shortHost(state.serverUrl))}`
-      : `Connected · ${escapeHtml(shortHost(state.serverUrl))}`
+    state.user?.name ? `Signed in as ${escapeHtml(state.user.name)}` : 'Connected'
   }</span>
   <button class="btn btn-quiet danger" type="button" data-action="disconnect"${dis}>Sign out</button>
 </div>`
@@ -331,7 +326,7 @@ export function renderPanelHtml(ui: PanelUiState): string {
     projectCardHtml = `
 <section class="dp-card">
   <div class="dp-row">
-    <div class="dp-row-l">
+    <div class="dp-row-l fit">
       <span class="t-title trunc">${escapeHtml(state.binding.canvasName)}</span>
       ${branchHtml}
     </div>
@@ -356,7 +351,7 @@ export function renderPanelHtml(ui: PanelUiState): string {
     <input class="field" data-input="canvas-name" value="${escapeHtml(ui.newCanvasName)}" placeholder="${escapeHtml(state.project.name)}" aria-label="Canvas name"${dis}>
     <div class="dp-actions">
       <button class="btn btn-primary" type="button" data-action="create-canvas"${dis}>${icon('plus')}Create Canvas</button>
-      <span class="t-meta">Opens in right split</span>
+      <span class="t-meta nowrap hide-narrow">Opens in right split</span>
     </div>
   </div>`
     } else if (hasCanvases && !ui.showPasteUrl) {
@@ -386,7 +381,7 @@ export function renderPanelHtml(ui: PanelUiState): string {
     <input class="field" data-input="paste-url" value="${escapeHtml(ui.pasteUrlDraft)}" placeholder="${escapeHtml(state.serverUrl)}/c/…" aria-label="Canvas URL or ID"${dis}>
     <div class="dp-actions">
       <button class="btn btn-primary" type="button" data-action="link-pasted"${pasteDis}>${icon('link')}Link Canvas</button>
-      ${hasCanvases ? `<button class="btn btn-quiet" type="button" data-action="toggle-paste-url"${dis}>Pick list</button>` : `<span class="t-meta">Canvas URL or ID</span>`}
+      ${hasCanvases ? `<button class="btn btn-quiet" type="button" data-action="toggle-paste-url"${dis}>Pick list</button>` : `<span class="t-meta nowrap hide-narrow">Canvas URL or ID</span>`}
     </div>
   </div>`
     }
@@ -394,7 +389,7 @@ export function renderPanelHtml(ui: PanelUiState): string {
     projectCardHtml = `
 <section class="dp-card">
   <div class="dp-row">
-    <div class="dp-row-l">
+    <div class="dp-row-l fit">
       <span class="t-title trunc">${escapeHtml(state.project.name)}</span>
       <span class="t-meta nowrap">No canvas</span>
     </div>

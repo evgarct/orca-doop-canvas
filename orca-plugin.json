@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "doop-canvas",
   "name": "Doop Design",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "MIT",
   "description": "AI-native HTML/CSS design canvas for every Orca project (Doop Cloud or Self-hosted). Open live in right split and auto-connect Codex, Claude Code & Antigravity.",
   "author": {

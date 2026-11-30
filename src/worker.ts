@@ -7,6 +7,7 @@ import {
   CLOUD_SERVER_URL,
   createCanvas,
   DEFAULT_SERVER_URL,
+  DoopApiError,
   extractCanvasId,
   getCanvasFrames,
   listCanvases,
@@ -358,6 +359,10 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
     } catch (err) {
       cache.lastError = (err as Error).message
+      if (err instanceof DoopApiError && err.unreachable && normalizeServerUrl(cache.serverUrl) === LOCAL_SERVER_URL) {
+        const local = await getLocalServerState(false).catch(() => null)
+        if (local?.installed) cache.lastError = 'Local Doop is not running. Start it below.'
+      }
     }
   }
 

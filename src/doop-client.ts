@@ -37,7 +37,9 @@ export function extractCanvasId(input: string): string | null {
 export class DoopApiError extends Error {
   constructor(
     message: string,
-    readonly status?: number
+    readonly status?: number,
+    /** The request never got an answer (server down, DNS, network). */
+    readonly unreachable = false
   ) {
     super(message)
     this.name = 'DoopApiError'
@@ -98,7 +100,13 @@ async function postJson<T>(
       signal
     })
   } catch (err) {
-    throw new DoopApiError(`Could not reach Doop at ${origin}: ${(err as Error).message}`)
+    let host = origin
+    try {
+      host = new URL(origin).host
+    } catch {
+      // keep the raw origin
+    }
+    throw new DoopApiError(`Can't reach Doop at ${host}.`, undefined, true)
   }
 
   const data = (await parseResponseBody(res)) as Record<string, unknown>
